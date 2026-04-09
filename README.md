@@ -118,3 +118,34 @@ docker compose up --build
 
 # Start the assistant
 python main.py
+```
+
+---
+
+## 🖥️ EchoMind Desktop (Electron)
+
+This repository now includes a cross-platform desktop app in [`desktop-app/`](./desktop-app) with:
+
+- Cinematic movie-like interface
+- Live microphone orb visualization that expands with your voice energy/pitch
+- Backend speech-to-text transcription through Electron main process + OpenAI STT
+- NLU layer (intent/entities/context-aware assistant replies) with session-only chat memory
+- Fryday wake-word automation for local task execution (shell/app launch/typing)
+- Spoken voice replies with follow-up voice choice prompts (option one/two/cancel)
+
+### Run Desktop App
+
+```bash
+cd desktop-app
+cp .env.example .env
+# add OPENAI_API_KEY in .env
+npm install
+npm run start
+```
+
+### Build Installers (macOS / Windows / Linux)
+
+```bash
+cd desktop-app
+npm run dist
+```
