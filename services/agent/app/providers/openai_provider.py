@@ -10,11 +10,20 @@ from .base import ModelResponse, ToolCallRequest
 
 class OpenAIProvider:
     def __init__(self, api_key: str, model: str) -> None:
-        self._client = AsyncOpenAI(api_key=api_key or None)
+        self._api_key = api_key
         self._model = model
+        self._client: AsyncOpenAI | None = None
+
+    def _client_or_create(self) -> AsyncOpenAI:
+        # Constructed lazily (not in __init__) so a missing key only fails the
+        # specific chat request that needs it, not every new connection.
+        if self._client is None:
+            self._client = AsyncOpenAI(api_key=self._api_key or None)
+        return self._client
 
     async def generate(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelResponse:
-        response = await self._client.chat.completions.create(
+        client = self._client_or_create()
+        response = await client.chat.completions.create(
             model=self._model,
             messages=messages,
             tools=tools or None,

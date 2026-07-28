@@ -41,8 +41,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 continue
 
             if isinstance(message, UserMessage):
-                async for event in orchestrator.handle_user_message(session, message.text):
-                    await websocket.send_json(event)
+                try:
+                    async for event in orchestrator.handle_user_message(session, message.text):
+                        await websocket.send_json(event)
+                except Exception as exc:
+                    logger.exception("Failed to handle user message")
+                    await websocket.send_json({"type": "error", "payload": {"message": f"Agent error: {exc}"}})
             elif isinstance(message, ApprovalResponse):
                 session.resolve_approval(message.call_id, message.approved)
     except WebSocketDisconnect:
