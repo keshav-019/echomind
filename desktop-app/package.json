@@ -1,7 +1,7 @@
 {
   "name": "echomind-desktop",
   "version": "1.0.0",
-  "description": "EchoMind cinematic desktop voice-to-text app",
+  "description": "EchoMind desktop shell: chat + execution timeline over the local agent service",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -38,15 +38,15 @@
   },
   "keywords": [
     "electron",
-    "voice",
-    "speech-to-text",
+    "agent",
+    "automation",
     "echomind"
   ],
   "author": "",
   "license": "MIT",
   "dependencies": {
     "dotenv": "^16.4.5",
-    "openai": "^4.87.3"
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "electron": "^32.1.2",
