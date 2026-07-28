@@ -8,65 +8,40 @@
   </head>
   <body>
     <div class="cinema-bg"></div>
-    <main class="shell">
-      <header class="topbar">
-        <div class="title-wrap">
-          <p class="eyebrow">EchoMind Desktop</p>
-          <h1>Voice + NLU Session Studio</h1>
+
+    <div class="app">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-name">EchoMind</span>
         </div>
-        <div class="screen-nav">
-          <button id="studio-screen-btn" class="action secondary nav-btn active">Studio Screen</button>
-          <button id="other-screen-btn" class="action secondary nav-btn">Other Screen</button>
+        <div class="connection-status" id="connection-status">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Connecting&hellip;</span>
         </div>
       </header>
 
-      <section id="studio-screen" class="screen active" aria-live="polite">
-        <aside class="chat-sidebar">
-          <div class="chat-sidebar-head">
-            <h2>Chats (Session)</h2>
-            <button id="new-chat-btn" class="action secondary">New Chat</button>
+      <main class="app-body">
+        <section class="chat-panel">
+          <div class="chat-transcript" id="chat-transcript">
+            <p class="chat-hint">
+              Tell EchoMind what you need &mdash; every step it takes shows up on the right.
+            </p>
           </div>
-          <div id="chat-list" class="chat-list"></div>
-          <p class="hint">Switching to "Other Screen" wipes all session chats and context.</p>
+          <form class="chat-input-row" id="chat-form">
+            <textarea id="chat-input" placeholder="Ask EchoMind to do something&hellip;" rows="1"></textarea>
+            <button type="submit" id="send-button" class="action primary">Send</button>
+          </form>
+        </section>
+
+        <aside class="timeline-panel">
+          <h2>Execution Timeline</h2>
+          <div class="timeline-list" id="timeline-list">
+            <p class="timeline-empty">Tool calls will show up here as EchoMind works.</p>
+          </div>
         </aside>
-
-        <div class="stage">
-          <div class="orb-wrap">
-            <div id="pulse-ring" class="pulse-ring"></div>
-            <div id="voice-orb" class="voice-orb"></div>
-          </div>
-          <p id="sound-state" class="sound-state">Mic idle</p>
-
-          <section class="controls">
-            <button id="start-btn" class="action primary">Start Listening</button>
-            <button id="stop-btn" class="action secondary" disabled>Stop + Process</button>
-          </section>
-
-          <section class="transcript-card">
-            <div class="card-head">
-              <h2>Current Turn</h2>
-              <span id="status" class="status">Ready</span>
-            </div>
-            <p><strong>You said:</strong> <span id="transcript" class="transcript-inline">Your transcription will appear here.</span></p>
-            <p><strong>Intent:</strong> <span id="intent">-</span></p>
-            <p><strong>Entities:</strong> <span id="entities">-</span></p>
-            <p><strong>Assistant:</strong> <span id="assistant-reply">-</span></p>
-            <p><strong>Fryday Trigger:</strong> <span id="wake-status">Say: Fryday ...</span></p>
-            <p><strong>Task Engine:</strong> <span id="task-state">Idle</span></p>
-            <p><strong>Voice Reply:</strong> <span id="voice-reply-status">Checking support...</span></p>
-            <div class="execution-log-wrap">
-              <h3>Execution Log</h3>
-              <pre id="execution-log" class="execution-log">No actions executed in this chat.</pre>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <section id="other-screen" class="screen other-screen">
-        <h2>Other Screen</h2>
-        <p>This is intentionally isolated. Returning to Studio starts a brand-new context.</p>
-      </section>
-    </main>
+      </main>
+    </div>
 
     <script src="./renderer.js"></script>
   </body>
