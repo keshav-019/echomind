@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-import asyncio
-from pathlib import Path
-
 from pydantic import BaseModel, Field
 
-from ..policy import get_policy_engine
+from ._process import resolve_cwd, run_argv
 from .registry import ToolResult, tool
 
 
@@ -23,29 +20,8 @@ class TerminalRunArgs(BaseModel):
     reversible=False,
 )
 async def terminal_run(args: TerminalRunArgs) -> ToolResult:
-    cwd = Path(args.working_directory).expanduser()
-    if not cwd.exists() or not cwd.is_dir():
-        return ToolResult(success=False, output=f"Working directory not found: {cwd}")
+    cwd, error = resolve_cwd(args.working_directory)
+    if error:
+        return ToolResult(success=False, output=error)
 
-    restricted = get_policy_engine().restricted_path_reason(cwd)
-    if restricted:
-        return ToolResult(success=False, output=restricted)
-
-    try:
-        process = await asyncio.create_subprocess_exec(
-            args.executable,
-            *args.arguments,
-            cwd=str(cwd),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        try:
-            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=args.timeout_seconds)
-        except asyncio.TimeoutError:
-            process.kill()
-            return ToolResult(success=False, output=f"Command timed out after {args.timeout_seconds}s.")
-    except FileNotFoundError:
-        return ToolResult(success=False, output=f"Executable not found: {args.executable}")
-
-    output = (stdout + stderr).decode(errors="replace")[:4000]
-    return ToolResult(success=(process.returncode == 0), output=output or f"Exit code {process.returncode}")
+    return await run_argv(args.executable, args.arguments, cwd, timeout_seconds=args.timeout_seconds)
