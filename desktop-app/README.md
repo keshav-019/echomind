@@ -12,6 +12,9 @@ sensitive actions.
 - Approve/deny buttons for tool calls the policy engine flags as sensitive
 - System tray icon (show/hide, quit) and a global shortcut to toggle the window
 - Auto-reconnects to the agent service if it's not running yet or drops
+- Push-to-talk: hold the mic button (or hold Space when the chat input isn't focused) to record,
+  release to transcribe and send
+- Optional spoken replies (toggle "Voice replies"), with microphone/speaker device selection
 
 ## Prerequisites
 
@@ -45,5 +48,9 @@ Installers are generated under `desktop-app/dist/`.
 
 - If the agent service isn't reachable, the header shows "Reconnecting…" and retries every few
   seconds — no need to restart the desktop app once the backend comes up.
-- Voice input/output isn't implemented yet; this is the text-based Phase 1 UI. See the root
-  [README](../README.md) for the phase roadmap.
+- The first push-to-talk recording or spoken reply triggers a one-time local model download on
+  the agent service (faster-whisper + a Piper voice) — expect a short delay the very first time.
+- Microphone access needs OS-level permission the first time it's used; device labels in the
+  dropdowns only populate with friendly names after that permission is granted.
+- No wake word yet (push-to-talk only), no streaming partial transcripts, and speech isn't
+  interruptible mid-reply. See the root [README](../README.md) for the phase roadmap.
