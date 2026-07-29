@@ -38,6 +38,22 @@ tool_risk:
   code.search_symbol: 0
   code.open_in_editor: 1
 
+  # Phase 3 — system control
+  system.get_volume: 0
+  system.set_volume: 1
+  clipboard.read: 0
+  clipboard.write: 1
+  system.notify: 1
+  system.screenshot: 1
+  system.list_wifi_networks: 0
+
+  application.list_windows: 0
+  application.focus_window: 1
+  application.close_window: 2
+
+  package.install: 2
+  package.list_installed: 0
+
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive
 # executables/argument patterns as defense in depth.
