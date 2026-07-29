@@ -75,3 +75,26 @@ def test_registry_has_all_phase_one_tools():
         "terminal.run",
         "system.info",
     } <= names
+
+
+def test_registry_has_all_phase_two_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "git.status",
+        "git.diff",
+        "git.create_branch",
+        "git.stage_files",
+        "git.commit",
+        "git.restore",
+        "docker.list_containers",
+        "docker.inspect_logs",
+        "docker.compose_up",
+        "docker.compose_down",
+        "project.detect",
+        "project.install_dependencies",
+        "project.run_tests",
+        "project.build",
+        "project.start",
+        "code.search_symbol",
+        "code.open_in_editor",
+    } <= names

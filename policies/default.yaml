@@ -4,7 +4,7 @@
 #   0 = read_only        no approval required
 #   1 = reversible        executes automatically, but is logged
 #   2 = sensitive          requires user approval before executing
-#   3 = destructive         requires explicit approval; nothing in Phase 1 uses this yet
+#   3 = destructive         requires explicit approval; nothing yet uses this level
 #
 # tool_risk maps a tool name to its default risk level. Any tool not listed
 # here falls back to level 2 (ask first) as a safe default.
@@ -15,6 +15,28 @@ tool_risk:
   system.info: 0
   application.open: 1
   terminal.run: 2
+
+  # Phase 2 — developer assistant
+  git.status: 0
+  git.diff: 0
+  git.create_branch: 1
+  git.stage_files: 1
+  git.commit: 2
+  git.restore: 2
+
+  docker.list_containers: 0
+  docker.inspect_logs: 0
+  docker.compose_up: 1
+  docker.compose_down: 1
+
+  project.detect: 0
+  project.install_dependencies: 2
+  project.run_tests: 1
+  project.build: 1
+  project.start: 1
+
+  code.search_symbol: 0
+  code.open_in_editor: 1
 
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive

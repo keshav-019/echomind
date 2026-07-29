@@ -1,4 +1,14 @@
 from .registry import default_registry
-from . import application, filesystem, process_tools, system, terminal  # noqa: F401  (registers tools)
+from . import (  # noqa: F401  (imports register tools as a side effect)
+    application,
+    code_tools,
+    docker_tools,
+    filesystem,
+    git_tools,
+    process_tools,
+    project_tools,
+    system,
+    terminal,
+)
 
 __all__ = ["default_registry"]
