@@ -5,13 +5,9 @@ from typing import Any, Awaitable, Callable, Type
 
 from pydantic import BaseModel
 
+from ..result import ToolResult
 
-@dataclass(frozen=True)
-class ToolResult:
-    success: bool
-    output: str
-    data: dict[str, Any] | None = None
-
+__all__ = ["ToolResult", "ToolHandler", "ToolSpec", "ToolRegistry", "default_registry", "tool"]
 
 ToolHandler = Callable[[BaseModel], Awaitable[ToolResult]]
 

@@ -98,3 +98,21 @@ def test_registry_has_all_phase_two_tools():
         "code.search_symbol",
         "code.open_in_editor",
     } <= names
+
+
+def test_registry_has_all_phase_three_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "system.get_volume",
+        "system.set_volume",
+        "clipboard.read",
+        "clipboard.write",
+        "system.notify",
+        "system.screenshot",
+        "system.list_wifi_networks",
+        "application.list_windows",
+        "application.focus_window",
+        "application.close_window",
+        "package.install",
+        "package.list_installed",
+    } <= names

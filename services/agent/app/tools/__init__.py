@@ -5,10 +5,13 @@ from . import (  # noqa: F401  (imports register tools as a side effect)
     docker_tools,
     filesystem,
     git_tools,
+    packages,
     process_tools,
     project_tools,
     system,
+    system_control,
     terminal,
+    windows_control,
 )
 
 __all__ = ["default_registry"]
