@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     port: int = 8765
     policy_path: Path = DEFAULT_POLICY_PATH
     audit_log_path: Path = SERVICE_DIR / "data" / "audit.log"
+    whisper_model_size: str = "base"
+    piper_voice: str = "en_US-lessac-medium"
+    voices_dir: Path = SERVICE_DIR / "data" / "voices"
 
     @property
     def policy_data(self) -> dict[str, Any]:

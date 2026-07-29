@@ -28,6 +28,19 @@
               Tell EchoMind what you need &mdash; every step it takes shows up on the right.
             </p>
           </div>
+          <div class="voice-bar" id="voice-bar">
+            <button type="button" id="mic-button" class="mic-button" title="Hold to talk (or hold Space)">
+              <span id="mic-icon" aria-hidden="true">&#127908;</span>
+            </button>
+            <span id="mic-status" class="mic-status"></span>
+            <label class="voice-toggle">
+              <input type="checkbox" id="voice-replies-toggle" />
+              Voice replies
+            </label>
+            <select id="mic-select" class="device-select" title="Microphone"></select>
+            <select id="speaker-select" class="device-select" title="Speaker"></select>
+          </div>
+
           <form class="chat-input-row" id="chat-form">
             <textarea id="chat-input" placeholder="Ask EchoMind to do something&hellip;" rows="1"></textarea>
             <button type="submit" id="send-button" class="action primary">Send</button>
@@ -42,6 +55,8 @@
         </aside>
       </main>
     </div>
+
+    <audio id="tts-audio" hidden></audio>
 
     <script src="./renderer.js"></script>
   </body>

@@ -31,9 +31,9 @@ Electron desktop app  →  FastAPI agent service  →  Tool Registry  →  Polic
 ### Phase status
 
 - ✅ **Phase 1 — Text-based desktop MVP**: Electron chat overlay + execution timeline, FastAPI agent service with a provider-agnostic `ModelProvider` (OpenAI implementation), a typed tool registry (filesystem search/read, process list, system info, application open, terminal run), a risk-tiered policy engine with approval gating, and a JSONL audit log.
-- ⬜ Phase 2 — Developer assistant (Git, Docker, project/test tooling, VS Code integration)
-- ⬜ Phase 3 — Reliable Windows/Linux system control
-- ⬜ Phase 4 — Voice interaction
+- ✅ **Phase 2 — Developer assistant**: Git (status/diff/branch/stage/commit/restore), Docker (list/logs/compose up/down), project detection + install/test/build/start, code search, VS Code integration.
+- ✅ **Phase 3 — Reliable Windows/Linux system control**: an `OperatingSystemAdapter` behind Windows/Linux implementations for volume, clipboard, notifications, window list/focus/close, screenshots, Wi-Fi listing, and package manager install/list (winget/choco/apt/dnf/pacman/zypper/flatpak).
+- ✅ **Phase 4 — Voice interaction**: push-to-talk recording, local speech-to-text (faster-whisper) and text-to-speech (Piper) via the agent service's `/transcribe` and `/speak` endpoints, mic/speaker device selection. Wake word, streaming partial transcripts, and barge-in interruption are deferred, per the roadmap's own "start with push-to-talk" guidance.
 - ⬜ Phase 5 — Screen-aware assistant
 - ⬜ Phase 6 — Multi-step workflows
 - ⬜ Phase 7 — Personalization
@@ -57,6 +57,8 @@ npm start
 ```
 
 Or start both together with `scripts/dev.ps1` (Windows) / `scripts/dev.sh` (macOS/Linux).
+
+The first push-to-talk or voice-reply request downloads a faster-whisper model (~145MB, cached in the standard Hugging Face cache) and a Piper voice (~60MB, cached under `services/agent/data/voices/`) — both fully local afterward, no cloud STT/TTS calls.
 
 ---
 
