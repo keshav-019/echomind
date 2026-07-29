@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     whisper_model_size: str = "base"
     piper_voice: str = "en_US-lessac-medium"
     voices_dir: Path = SERVICE_DIR / "data" / "voices"
+    workflows_db_path: Path = SERVICE_DIR / "data" / "workflows.db"
 
     @property
     def policy_data(self) -> dict[str, Any]:
