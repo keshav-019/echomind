@@ -34,7 +34,7 @@ Electron desktop app  →  FastAPI agent service  →  Tool Registry  →  Polic
 - ✅ **Phase 2 — Developer assistant**: Git (status/diff/branch/stage/commit/restore), Docker (list/logs/compose up/down), project detection + install/test/build/start, code search, VS Code integration.
 - ✅ **Phase 3 — Reliable Windows/Linux system control**: an `OperatingSystemAdapter` behind Windows/Linux implementations for volume, clipboard, notifications, window list/focus/close, screenshots, Wi-Fi listing, and package manager install/list (winget/choco/apt/dnf/pacman/zypper/flatpak).
 - ✅ **Phase 4 — Voice interaction**: push-to-talk recording, local speech-to-text (faster-whisper) and text-to-speech (Piper) via the agent service's `/transcribe` and `/speak` endpoints, mic/speaker device selection. Wake word, streaming partial transcripts, and barge-in interruption are deferred, per the roadmap's own "start with push-to-talk" guidance.
-- ⬜ Phase 5 — Screen-aware assistant
+- ✅ **Phase 5 — Screen-aware assistant**: element-based desktop UI automation on Windows (`application.read_accessibility_tree`/`click_element`/`enter_text`/`send_shortcut`, via `uiautomation`/Win32 UI Automation — never screen coordinates), OCR as an explicit fallback (`system.read_screen_text`, via Windows' built-in OCR), and cross-platform browser automation (`browser.navigate`/`read_page`/`click`/`fill`, via Playwright, using accessible role/text locators rather than coordinates). Desktop automation is Windows-only for now — Linux's equivalent (AT-SPI) needs bindings that can't be verified without a Linux GUI session, unlike this phase's other Linux-facing work.
 - ⬜ Phase 6 — Multi-step workflows
 - ⬜ Phase 7 — Personalization
 - ⬜ Phase 8 — Smart-home integration (Home Assistant)
@@ -47,6 +47,7 @@ cd services/agent
 python -m venv .venv
 .venv/Scripts/activate   # .venv/bin/activate on macOS/Linux
 pip install -r requirements.txt
+playwright install chromium   # one-time, needed for the browser.* tools
 cp .env.example .env     # add your OPENAI_API_KEY
 uvicorn app.main:app --host 127.0.0.1 --port 8765
 
