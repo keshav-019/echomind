@@ -18,75 +18,46 @@
 
 ---
 
-## 🛣️ Project Roadmap
+## 🏗️ Architecture
 
-### ✅ Phase 1: Core Architecture
-- Define features, system modules, and workflows.
-- Choose stack: Python (NLP), Node.js/FastAPI (backend), Docker (deployment).
-- Design system diagram and data flow.
+EchoMind is a personal computing platform, not just a chatbot: Electron desktop shell → Agent Orchestrator → typed Tool Registry → Policy/Permission Engine → OS tools, with every action logged. See [FUTURE_GOALS.md](./FUTURE_GOALS.md) and the phase status below for where things stand.
 
-### 🎤 Phase 2: Voice Input & Output
-- **STT**: Whisper by OpenAI, Google Speech API
-- **TTS**: Coqui TTS, gTTS, Google Cloud TTS
+```
+Electron desktop app  →  FastAPI agent service  →  Tool Registry  →  Policy Engine  →  OS
+   (desktop-app/)          (services/agent/)      (typed tools,       (risk levels,
+                                                     no raw shell)      approvals, audit log)
+```
 
-### 🧠 Phase 3: Natural Language Understanding
-- Intent recognition using BERT, Rasa NLU, or spaCy
-- Entity extraction, language modeling
-- Context-aware conversation with LangChain or Haystack
+### Phase status
 
-### ⚙️ Phase 4: Task Execution Engine
-- Execute tasks like fetching weather, controlling smart home, setting reminders, etc.
-- Integrate APIs (Weather, Email, Calendar)
-- Support shell command execution and custom modules
+- ✅ **Phase 1 — Text-based desktop MVP**: Electron chat overlay + execution timeline, FastAPI agent service with a provider-agnostic `ModelProvider` (OpenAI implementation), a typed tool registry (filesystem search/read, process list, system info, application open, terminal run), a risk-tiered policy engine with approval gating, and a JSONL audit log.
+- ⬜ Phase 2 — Developer assistant (Git, Docker, project/test tooling, VS Code integration)
+- ⬜ Phase 3 — Reliable Windows/Linux system control
+- ⬜ Phase 4 — Voice interaction
+- ⬜ Phase 5 — Screen-aware assistant
+- ⬜ Phase 6 — Multi-step workflows
+- ⬜ Phase 7 — Personalization
+- ⬜ Phase 8 — Smart-home integration (Home Assistant)
 
-### 🔌 Phase 5: Frontend + Backend Integration
-- Frontend: React/Next.js (optional)
-- Backend: Node.js or FastAPI
-- DB: PostgreSQL/MongoDB
-- Realtime comm: REST or WebSocket
-
-### 📚 Phase 6: Learning & Personalization
-- Conversational memory with FAISS or Pinecone
-- Context storage (e.g., vector DB + relational DB)
-- User-specific behavior learning
-
-### 🚀 Phase 7: Deployment & Optimization
-- Dockerize each module
-- Use NVIDIA Docker for GPU tasks (Whisper/TTS)
-- Deploy to cloud (AWS/GCP/DigitalOcean)
-- Monitor with Prometheus + Grafana
-
----
-
-## 🧩 Tech Stack
-
-| Layer             | Tools & Frameworks                                                            |
-|------------------|--------------------------------------------------------------------------------|
-| **STT (Speech)**  | [Whisper](https://github.com/openai/whisper), Google Speech API               |
-| **TTS (Voice)**   | [Coqui TTS](https://github.com/coqui-ai/TTS), gTTS                            |
-| **NLP/NLU**       | [Hugging Face Transformers](https://huggingface.co/transformers), Rasa, spaCy |
-| **Memory**        | LangChain, Pinecone, FAISS                                                    |
-| **Automation**    | Custom Scripts, APIs, IFTTT, Home Assistant                                   |
-| **Backend**       | Node.js / FastAPI                                                             |
-| **Frontend**      | React / Next.js (optional)                                                    |
-| **DevOps**        | Docker, NVIDIA Docker, Prometheus, Grafana                                    |
-
----
-
-## 📁 Project Structure
+### Running it locally
 
 ```bash
-echomind/
-├── 🗣️  stt/          # Whisper integration for speech-to-text
-├── 🔊  tts/          # Text-to-speech engines (Coqui, gTTS)
-├── 🧠  nlu/          # Intent classification, entity extraction, context parsing
-├── ⚙️  tasks/        # Task definitions and execution logic
-├── 🧵  memory/       # Conversational memory, session history, vector DB
-├── 🌐  api/          # REST/GraphQL/WebSocket interfaces
-├── 🖥️  frontend/     # Optional React-based web UI
-├── 📊  data/         # Training datasets and user data
-└── 🐳  docker/       # Dockerfiles and container setup
+# Agent service (Python)
+cd services/agent
+python -m venv .venv
+.venv/Scripts/activate   # .venv/bin/activate on macOS/Linux
+pip install -r requirements.txt
+cp .env.example .env     # add your OPENAI_API_KEY
+uvicorn app.main:app --host 127.0.0.1 --port 8765
+
+# Desktop app (Electron), in a second terminal
+cd desktop-app
+npm install
+npm start
 ```
+
+Or start both together with `scripts/dev.ps1` (Windows) / `scripts/dev.sh` (macOS/Linux).
+
 ---
 
 ## 📚 Datasets & References
@@ -109,12 +80,21 @@ echomind/
 ## 🛠️ Getting Started
 
 ```bash
-# Clone the repo
-git clone https://github.com/your-username/echomind.git
+git clone https://github.com/keshav-019/echomind.git
 cd echomind
+```
 
-# Build Docker containers
-docker compose up --build
+Then follow "Running it locally" above to start the agent service and desktop app.
 
-# Start the assistant
-python main.py
+---
+
+## 🖥️ EchoMind Desktop (Electron)
+
+[`desktop-app/`](./desktop-app) is the Electron shell: a chat overlay with a live execution timeline, backed by the agent service over a WebSocket connection. It runs from the system tray and can be toggled with a global shortcut (`Ctrl+Shift+E` by default).
+
+### Build Installers (macOS / Windows / Linux)
+
+```bash
+cd desktop-app
+npm run dist
+```

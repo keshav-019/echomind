@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EchoMind</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="cinema-bg"></div>
+
+    <div class="app">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-name">EchoMind</span>
+        </div>
+        <div class="connection-status" id="connection-status">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Connecting&hellip;</span>
+        </div>
+      </header>
+
+      <main class="app-body">
+        <section class="chat-panel">
+          <div class="chat-transcript" id="chat-transcript">
+            <p class="chat-hint">
+              Tell EchoMind what you need &mdash; every step it takes shows up on the right.
+            </p>
+          </div>
+          <form class="chat-input-row" id="chat-form">
+            <textarea id="chat-input" placeholder="Ask EchoMind to do something&hellip;" rows="1"></textarea>
+            <button type="submit" id="send-button" class="action primary">Send</button>
+          </form>
+        </section>
+
+        <aside class="timeline-panel">
+          <h2>Execution Timeline</h2>
+          <div class="timeline-list" id="timeline-list">
+            <p class="timeline-empty">Tool calls will show up here as EchoMind works.</p>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

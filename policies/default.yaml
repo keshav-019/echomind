@@ -1,0 +1,47 @@
+# EchoMind permission policy.
+#
+# risk levels:
+#   0 = read_only        no approval required
+#   1 = reversible        executes automatically, but is logged
+#   2 = sensitive          requires user approval before executing
+#   3 = destructive         requires explicit approval; nothing in Phase 1 uses this yet
+#
+# tool_risk maps a tool name to its default risk level. Any tool not listed
+# here falls back to level 2 (ask first) as a safe default.
+tool_risk:
+  filesystem.search: 0
+  filesystem.read: 0
+  process.list: 0
+  system.info: 0
+  application.open: 1
+  terminal.run: 2
+
+# terminal.run is built from an executable + argument list (never a raw shell
+# string), but we still block a denylist of unmistakably destructive
+# executables/argument patterns as defense in depth.
+terminal_denylist:
+  - pattern: "(?i)^(shutdown|reboot|halt|poweroff)$"
+    reason: "Blocked system power command."
+  - pattern: "(?i)^mkfs(\\.|$)"
+    reason: "Blocked disk formatting command."
+  - pattern: "(?i)^dd$"
+    reason: "Blocked raw device write command."
+  - pattern: "(?i)^diskpart$"
+    reason: "Blocked disk partitioning command."
+  - pattern: "(?i)^rm$"
+    argument_pattern: "(?i)^-[a-z]*r[a-z]*f|^-[a-z]*f[a-z]*r|^--recursive$|^--force$"
+    reason: "Blocked recursive/forced delete."
+  - pattern: "(?i)^format$"
+    reason: "Blocked disk format command."
+
+# Directories terminal.run and filesystem.* refuse to touch, regardless of
+# risk level, on top of the OS's own permissions.
+restricted_paths:
+  windows:
+    - "C:\\Windows"
+    - "C:\\Windows\\System32"
+  posix:
+    - "/etc"
+    - "/boot"
+    - "/sys"
+    - "/proc"

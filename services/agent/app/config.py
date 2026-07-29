@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+APP_DIR = Path(__file__).resolve().parent
+SERVICE_DIR = APP_DIR.parent
+REPO_ROOT = SERVICE_DIR.parent.parent
+DEFAULT_POLICY_PATH = REPO_ROOT / "policies" / "default.yaml"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=SERVICE_DIR / ".env", extra="ignore")
+
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    host: str = "127.0.0.1"
+    port: int = 8765
+    policy_path: Path = DEFAULT_POLICY_PATH
+    audit_log_path: Path = SERVICE_DIR / "data" / "audit.log"
+
+    @property
+    def policy_data(self) -> dict[str, Any]:
+        if not self.policy_path.exists():
+            return {}
+        with self.policy_path.open("r", encoding="utf-8") as handle:
+            return yaml.safe_load(handle) or {}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
