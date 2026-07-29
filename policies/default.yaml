@@ -66,6 +66,16 @@ tool_risk:
   browser.click: 2
   browser.fill: 1
 
+  # Phase 6 — multi-step workflows
+  # workflow.start_project's real approval gating is dynamic (discovered by
+  # running the graph, see agent.py's WORKFLOW_TOOL_NAMES) -- this risk
+  # level only affects its "started" display and audit record, not whether
+  # it pauses.
+  workflow.start_project: 1
+  workflow.cancel: 1
+  workflow.list_pending: 0
+  schedule.create_workflow_run: 1
+
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive
 # executables/argument patterns as defense in depth.

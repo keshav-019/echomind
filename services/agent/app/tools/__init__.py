@@ -14,6 +14,7 @@ from . import (  # noqa: F401  (imports register tools as a side effect)
     system_control,
     terminal,
     windows_control,
+    workflow_tools,
 )
 
 __all__ = ["default_registry"]

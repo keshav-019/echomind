@@ -17,6 +17,12 @@ SYSTEM_PROMPT = (
 
 MAX_TOOL_ITERATIONS = 6
 
+# Tool names whose execution is a multi-step workflow with a dynamic,
+# mid-run approval gate rather than a single static risk level -- handled
+# specially in _execute_tool_call instead of going through the normal
+# policy-then-dispatch path.
+WORKFLOW_TOOL_NAMES = {"workflow.start_project"}
+
 
 class AgentOrchestrator:
     """A plain tool-calling loop: ask the model, run any requested tools, repeat."""
@@ -96,6 +102,11 @@ class AgentOrchestrator:
             }
             return
 
+        if call.name in WORKFLOW_TOOL_NAMES:
+            async for event in self._execute_workflow_tool_call(session, request_text, call, risk, started_at):
+                yield event
+            return
+
         approved: bool | None = None
         if decision.requires_approval:
             future = session.new_approval_future(call.id)
@@ -123,6 +134,67 @@ class AgentOrchestrator:
                 "output": result.output,
                 "data": result.data,
             },
+        }
+
+    async def _execute_workflow_tool_call(
+        self,
+        session: ChatSession,
+        request_text: str,
+        call: ToolCallRequest,
+        risk: int,
+        started_at: str,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Runs a workflow tool to completion, pausing at (possibly several)
+        approval gates along the way. Reuses the exact same approval_required
+        / session.new_approval_future mechanism every other tool already
+        uses, keyed on the same call.id, so this shows up in the UI as one
+        timeline entry that transitions started -> pending-approval ->
+        resolved -- no new protocol or UI needed. Approval here is dynamic
+        (discovered by actually running the graph), which the static
+        risk-level model on every other tool has no way to express."""
+        from .workflows import get_workflow_runner
+
+        spec = self._registry.get(call.name)
+        if spec is None:
+            result = ToolResult(success=False, output=f"Unknown tool: {call.name}")
+            self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
+            yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
+            return
+
+        try:
+            args = spec.args_model.model_validate(call.arguments)
+        except Exception as exc:
+            result = ToolResult(success=False, output=f"Invalid arguments: {exc}")
+            self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
+            yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
+            return
+
+        runner = get_workflow_runner()
+        event = await runner.run(call.id, args.working_directory)
+
+        approved_by_user: bool | None = None
+        while event["status"] == "interrupted":
+            future = session.new_approval_future(call.id)
+            yield {
+                "type": "approval_required",
+                "payload": {
+                    "call_id": call.id,
+                    "tool": call.name,
+                    "arguments": call.arguments,
+                    "risk": risk,
+                    "question": event["question"],
+                },
+            }
+            approved_by_user = await future
+            event = await runner.resume(call.id, approved_by_user)
+
+        success = event["status"] == "completed" and not event.get("error")
+        output = "\n".join(event.get("steps", [])) or event["status"]
+        result = ToolResult(success=success, output=output, data={"status": event["status"]})
+        self._audit(request_text, call, risk, approved=approved_by_user, started_at=started_at, result=result)
+        yield {
+            "type": "tool_call_result",
+            "payload": {"call_id": call.id, "success": result.success, "output": result.output, "data": result.data},
         }
 
     def _audit(
