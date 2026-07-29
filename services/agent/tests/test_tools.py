@@ -116,3 +116,18 @@ def test_registry_has_all_phase_three_tools():
         "package.install",
         "package.list_installed",
     } <= names
+
+
+def test_registry_has_all_phase_five_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "application.read_accessibility_tree",
+        "application.click_element",
+        "application.enter_text",
+        "application.send_shortcut",
+        "system.read_screen_text",
+        "browser.navigate",
+        "browser.read_page",
+        "browser.click",
+        "browser.fill",
+    } <= names

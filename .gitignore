@@ -32,3 +32,6 @@ Thumbs.db
 
 # Existing training venv/data artifacts (not part of app runtime)
 *.log
+
+# uiautomation library's own debug log (written to cwd on control-search timeouts)
+@AutomationLog.txt

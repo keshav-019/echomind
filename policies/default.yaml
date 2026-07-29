@@ -54,6 +54,18 @@ tool_risk:
   package.install: 2
   package.list_installed: 0
 
+  # Phase 5 — screen-aware assistant
+  application.read_accessibility_tree: 0
+  application.click_element: 2
+  application.enter_text: 1
+  application.send_shortcut: 2
+  system.read_screen_text: 0
+
+  browser.navigate: 1
+  browser.read_page: 0
+  browser.click: 2
+  browser.fill: 1
+
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive
 # executables/argument patterns as defense in depth.
