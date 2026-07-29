@@ -5,6 +5,12 @@ const sendButton = document.getElementById('send-button');
 const timelineList = document.getElementById('timeline-list');
 const statusDot = document.getElementById('status-dot');
 const statusText = document.getElementById('status-text');
+const micButton = document.getElementById('mic-button');
+const micStatus = document.getElementById('mic-status');
+const micSelect = document.getElementById('mic-select');
+const speakerSelect = document.getElementById('speaker-select');
+const voiceRepliesToggle = document.getElementById('voice-replies-toggle');
+const ttsAudio = document.getElementById('tts-audio');
 
 const RISK_LABELS = ['Read-only', 'Reversible', 'Sensitive', 'Destructive'];
 const timelineEntries = new Map();
@@ -114,6 +120,9 @@ function handleAgentEvent(event) {
   switch (event.type) {
     case 'assistant_message':
       appendMessage('assistant', event.payload.text);
+      if (voiceRepliesToggle.checked && event.payload.text) {
+        playTtsAudio(event.payload.text);
+      }
       break;
     case 'tool_call_started':
       handleToolCallStarted(event.payload);
@@ -143,23 +152,28 @@ window.echoMind.onConnectionStatus(({ connected }) => {
   statusText.textContent = connected ? 'Connected' : 'Reconnecting…';
 });
 
-chatForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const text = chatInput.value.trim();
-  if (!text) {
+async function submitUserText(text) {
+  const trimmed = text.trim();
+  if (!trimmed) {
     return;
   }
 
-  appendMessage('user', text);
-  chatInput.value = '';
+  appendMessage('user', trimmed);
   sendButton.disabled = true;
 
   try {
-    await window.echoMind.sendMessage(text);
+    await window.echoMind.sendMessage(trimmed);
   } catch (error) {
     appendMessage('system', error.message || 'Failed to send message.');
     sendButton.disabled = false;
   }
+}
+
+chatForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const text = chatInput.value;
+  chatInput.value = '';
+  await submitUserText(text);
 });
 
 chatInput.addEventListener('keydown', (event) => {
@@ -168,3 +182,142 @@ chatInput.addEventListener('keydown', (event) => {
     chatForm.requestSubmit();
   }
 });
+
+// --- Push-to-talk ---------------------------------------------------------
+
+let mediaRecorder = null;
+let recordedChunks = [];
+let activeStream = null;
+let isRecording = false;
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function populateDeviceLists() {
+  if (!navigator.mediaDevices?.enumerateDevices) {
+    return;
+  }
+
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const mics = devices.filter((device) => device.kind === 'audioinput');
+    const speakers = devices.filter((device) => device.kind === 'audiooutput');
+
+    micSelect.innerHTML = mics
+      .map((device, index) => `<option value="${device.deviceId}">${device.label || `Microphone ${index + 1}`}</option>`)
+      .join('');
+    speakerSelect.innerHTML = speakers
+      .map((device, index) => `<option value="${device.deviceId}">${device.label || `Speaker ${index + 1}`}</option>`)
+      .join('');
+  } catch (_error) {
+    // Device enumeration can fail before mic permission is granted; not fatal.
+  }
+}
+
+populateDeviceLists();
+navigator.mediaDevices?.addEventListener?.('devicechange', populateDeviceLists);
+
+async function startRecording() {
+  if (isRecording) {
+    return;
+  }
+
+  try {
+    const constraints = { audio: micSelect.value ? { deviceId: { exact: micSelect.value } } : true };
+    activeStream = await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (_error) {
+    micStatus.textContent = 'Microphone unavailable.';
+    return;
+  }
+
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(activeStream);
+  mediaRecorder.ondataavailable = (event) => {
+    if (event.data.size > 0) {
+      recordedChunks.push(event.data);
+    }
+  };
+  mediaRecorder.onstop = handleRecordingStopped;
+  mediaRecorder.start();
+
+  isRecording = true;
+  micButton.classList.add('mic-button--recording');
+  micStatus.textContent = 'Listening…';
+}
+
+function stopRecording() {
+  if (!isRecording || !mediaRecorder) {
+    return;
+  }
+
+  isRecording = false;
+  micButton.classList.remove('mic-button--recording');
+  mediaRecorder.stop();
+  activeStream?.getTracks().forEach((track) => track.stop());
+}
+
+async function handleRecordingStopped() {
+  const mimeType = mediaRecorder.mimeType || 'audio/webm';
+  const blob = new Blob(recordedChunks, { type: mimeType });
+  recordedChunks = [];
+
+  if (blob.size === 0) {
+    micStatus.textContent = '';
+    return;
+  }
+
+  micStatus.textContent = 'Transcribing…';
+  try {
+    const audioBase64 = await blobToBase64(blob);
+    const { text } = await window.echoMind.transcribeAudio(audioBase64, mimeType);
+    micStatus.textContent = '';
+    if (text) {
+      await submitUserText(text);
+    }
+  } catch (error) {
+    micStatus.textContent = '';
+    appendMessage('system', error.message || 'Voice transcription failed.');
+  }
+}
+
+micButton.addEventListener('mousedown', startRecording);
+micButton.addEventListener('mouseup', stopRecording);
+micButton.addEventListener('mouseleave', () => {
+  if (isRecording) {
+    stopRecording();
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.code === 'Space' && document.activeElement !== chatInput && !event.repeat) {
+    event.preventDefault();
+    startRecording();
+  }
+});
+
+document.addEventListener('keyup', (event) => {
+  if (event.code === 'Space' && document.activeElement !== chatInput) {
+    stopRecording();
+  }
+});
+
+// --- Text-to-speech playback ----------------------------------------------
+
+async function playTtsAudio(text) {
+  try {
+    const { audioBase64 } = await window.echoMind.speakText(text);
+    ttsAudio.src = `data:audio/wav;base64,${audioBase64}`;
+    if (speakerSelect.value && typeof ttsAudio.setSinkId === 'function') {
+      await ttsAudio.setSinkId(speakerSelect.value);
+    }
+    await ttsAudio.play();
+  } catch (_error) {
+    // Best-effort: a playback failure shouldn't interrupt the chat.
+  }
+}
