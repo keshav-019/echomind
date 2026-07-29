@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import tempfile
 from pathlib import Path
@@ -75,6 +76,15 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     provider = OpenAIProvider(api_key=settings.openai_api_key, model=settings.openai_model)
     orchestrator = AgentOrchestrator(provider=provider)
     session = ChatSession()
+    active_task: asyncio.Task | None = None
+
+    async def handle_message(text: str) -> None:
+        try:
+            async for event in orchestrator.handle_user_message(session, text):
+                await websocket.send_json(event)
+        except Exception as exc:
+            logger.exception("Failed to handle user message")
+            await websocket.send_json({"type": "error", "payload": {"message": f"Agent error: {exc}"}})
 
     try:
         while True:
@@ -87,16 +97,24 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 continue
 
             if isinstance(message, UserMessage):
-                try:
-                    async for event in orchestrator.handle_user_message(session, message.text):
-                        await websocket.send_json(event)
-                except Exception as exc:
-                    logger.exception("Failed to handle user message")
-                    await websocket.send_json({"type": "error", "payload": {"message": f"Agent error: {exc}"}})
+                # handle_message runs as a background task, not an inline
+                # await, so this loop keeps calling receive_json() while a
+                # tool call is pending approval -- awaiting it inline would
+                # mean the approval_response needed to unblock it could never
+                # actually be received (confirmed with an isolated
+                # reproduction of this exact deadlock before this fix).
+                if active_task is not None and not active_task.done():
+                    await websocket.send_json(
+                        {"type": "error", "payload": {"message": "Still processing the previous message."}}
+                    )
+                    continue
+                active_task = asyncio.create_task(handle_message(message.text))
             elif isinstance(message, ApprovalResponse):
                 session.resolve_approval(message.call_id, message.approved)
     except WebSocketDisconnect:
         logger.info("Client disconnected")
+        if active_task is not None:
+            active_task.cancel()
     except Exception:
         logger.exception("Unhandled error in websocket loop")
         await websocket.send_json({"type": "error", "payload": {"message": "Internal server error."}})
