@@ -76,6 +76,21 @@ tool_risk:
   workflow.list_pending: 0
   schedule.create_workflow_run: 1
 
+  # Phase 7 — personalization
+  memory.set_preference: 1
+  memory.get_preferences: 0
+  memory.remember: 1
+  memory.recall: 0
+
+  # routine.run's real per-step approval gating is dynamic, same principle
+  # as workflow.start_project above -- each embedded step is gated by its
+  # own real risk level (see agent.py's DYNAMIC_TOOL_NAMES).
+  routine.save: 1
+  routine.list: 0
+  routine.delete: 1
+  routine.run: 1
+  routine.detect_candidates: 0
+
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive
 # executables/argument patterns as defense in depth.

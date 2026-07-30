@@ -23,6 +23,12 @@ MAX_TOOL_ITERATIONS = 6
 # policy-then-dispatch path.
 WORKFLOW_TOOL_NAMES = {"workflow.start_project"}
 
+# Tool names that replay a saved sequence of other tool calls. Each step is
+# re-dispatched through _execute_tool_call itself (recursively), so it gets
+# its own real policy evaluation and approval gate -- a routine someone
+# saved doesn't get to skip approval just because it was pre-recorded.
+ROUTINE_TOOL_NAMES = {"routine.run"}
+
 
 class AgentOrchestrator:
     """A plain tool-calling loop: ask the model, run any requested tools, repeat."""
@@ -39,7 +45,7 @@ class AgentOrchestrator:
 
     async def handle_user_message(self, session: ChatSession, text: str) -> AsyncIterator[dict[str, Any]]:
         session.history.append({"role": "user", "content": text})
-        messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}, *session.history]
+        messages: list[dict[str, Any]] = [{"role": "system", "content": self._system_prompt()}, *session.history]
         tools = self._registry.as_openai_tools()
 
         for _ in range(MAX_TOOL_ITERATIONS):
@@ -81,6 +87,20 @@ class AgentOrchestrator:
         yield {"type": "error", "payload": {"message": "Reached maximum tool-call iterations."}}
         yield {"type": "done", "payload": {}}
 
+    def _system_prompt(self) -> str:
+        # Preferences are cheap/structured, so they're always injected here;
+        # semantic memory stays tool-based (memory.recall) rather than
+        # auto-injected every turn, to avoid an embedding-model call on the
+        # latency path of every single message.
+        from .memory import get_preferences_store
+
+        preferences = get_preferences_store().get_all()
+        if not preferences:
+            return SYSTEM_PROMPT
+
+        preferences_text = "; ".join(f"{key}={value}" for key, value in preferences.items())
+        return f"{SYSTEM_PROMPT}\n\nKnown user preferences: {preferences_text}"
+
     async def _execute_tool_call(
         self, session: ChatSession, request_text: str, call: ToolCallRequest
     ) -> AsyncIterator[dict[str, Any]]:
@@ -104,6 +124,11 @@ class AgentOrchestrator:
 
         if call.name in WORKFLOW_TOOL_NAMES:
             async for event in self._execute_workflow_tool_call(session, request_text, call, risk, started_at):
+                yield event
+            return
+
+        if call.name in ROUTINE_TOOL_NAMES:
+            async for event in self._execute_routine_tool_call(session, request_text, call, risk, started_at):
                 yield event
             return
 
@@ -192,6 +217,67 @@ class AgentOrchestrator:
         output = "\n".join(event.get("steps", [])) or event["status"]
         result = ToolResult(success=success, output=output, data={"status": event["status"]})
         self._audit(request_text, call, risk, approved=approved_by_user, started_at=started_at, result=result)
+        yield {
+            "type": "tool_call_result",
+            "payload": {"call_id": call.id, "success": result.success, "output": result.output, "data": result.data},
+        }
+
+    async def _execute_routine_tool_call(
+        self,
+        session: ChatSession,
+        request_text: str,
+        call: ToolCallRequest,
+        risk: int,
+        started_at: str,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Replays a saved routine's steps by recursively calling
+        _execute_tool_call for each one -- a routine is just a flat list of
+        steps with no branching, so it doesn't need a second LangGraph
+        workflow, and each step gets its own real approval gate this way for
+        free. Each step shows up in the timeline as its own entry (its
+        call.id is call.id:index), plus one more entry for this routine.run
+        call itself summarizing the outcome."""
+        from .memory import get_routines_store
+
+        spec = self._registry.get(call.name)
+        try:
+            args = spec.args_model.model_validate(call.arguments)
+        except Exception as exc:
+            result = ToolResult(success=False, output=f"Invalid arguments: {exc}")
+            self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
+            yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
+            return
+
+        steps = get_routines_store().get(args.name)
+        if steps is None:
+            result = ToolResult(success=False, output=f"No routine named {args.name!r}.")
+            self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
+            yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
+            return
+
+        step_results: list[dict[str, Any]] = []
+        for index, step in enumerate(steps):
+            step_call = ToolCallRequest(id=f"{call.id}:{index}", name=step["tool"], arguments=step.get("arguments", {}))
+            async for event in self._execute_tool_call(session, request_text, step_call):
+                yield event
+                # Match on call_id, not just event type: a step that's
+                # itself a workflow/routine tool emits its own nested
+                # tool_call_result events for its sub-steps along the way,
+                # which would otherwise misalign this step-by-step summary.
+                if event["type"] == "tool_call_result" and event["payload"]["call_id"] == step_call.id:
+                    step_results.append(event["payload"])
+
+        overall_success = all(item["success"] for item in step_results) if step_results else False
+        summary = "\n".join(
+            f"Step {index + 1} ({step['tool']}): {'ok' if item['success'] else 'failed'}"
+            for index, (step, item) in enumerate(zip(steps, step_results))
+        )
+        result = ToolResult(
+            success=overall_success,
+            output=summary or "Routine had no steps.",
+            data={"step_count": len(step_results)},
+        )
+        self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
         yield {
             "type": "tool_call_result",
             "payload": {"call_id": call.id, "success": result.success, "output": result.output, "data": result.data},
