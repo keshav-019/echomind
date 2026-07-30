@@ -37,6 +37,7 @@ class PolicyEngine:
         platform_key = "windows" if sys.platform.startswith("win") else "posix"
         restricted = (policy_data.get("restricted_paths") or {}).get(platform_key, [])
         self._restricted_paths = [Path(p) for p in restricted]
+        self._smarthome_sensitive_domains: set[str] = set(policy_data.get("smarthome_sensitive_domains") or [])
 
     def risk_for(self, tool_name: str) -> RiskLevel:
         return self._tool_risk.get(tool_name, DEFAULT_RISK)
@@ -52,6 +53,22 @@ class PolicyEngine:
                     requires_approval=False,
                     blocked=True,
                     reason=denylist_reason,
+                )
+
+        if tool_name == "smarthome.call_service":
+            # Risk here isn't uniform across the tool -- it depends on which
+            # domain is being controlled. Locks/alarms/cameras/garage doors
+            # always require approval (Level 3, "always ask" -- not
+            # "never allowed") regardless of the tool's own static config,
+            # same shape as the terminal denylist check above but forcing
+            # approval rather than blocking outright.
+            domain = str(arguments.get("domain", ""))
+            if domain in self._smarthome_sensitive_domains:
+                return PolicyDecision(
+                    risk=RiskLevel.DESTRUCTIVE,
+                    requires_approval=True,
+                    blocked=False,
+                    reason=f"{domain!r} is a security-sensitive domain and always requires approval.",
                 )
 
         return PolicyDecision(risk=risk, requires_approval=risk >= RiskLevel.SENSITIVE, blocked=False)

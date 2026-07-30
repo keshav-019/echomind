@@ -156,3 +156,12 @@ def test_registry_has_all_phase_seven_tools():
         "routine.run",
         "routine.detect_candidates",
     } <= names
+
+
+def test_registry_has_all_phase_eight_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "smarthome.list_devices",
+        "smarthome.get_state",
+        "smarthome.call_service",
+    } <= names
