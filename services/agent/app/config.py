@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     preferences_path: Path = SERVICE_DIR / "data" / "preferences.json"
     semantic_memory_db_path: Path = SERVICE_DIR / "data" / "memory.db"
     routines_path: Path = SERVICE_DIR / "data" / "routines.json"
+    home_assistant_url: str = ""
+    home_assistant_token: str = ""
 
     @property
     def policy_data(self) -> dict[str, Any]:

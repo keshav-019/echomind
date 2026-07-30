@@ -91,6 +91,14 @@ tool_risk:
   routine.run: 1
   routine.detect_candidates: 0
 
+  # Phase 8 — smart-home integration
+  smarthome.list_devices: 0
+  smarthome.get_state: 0
+  # Base risk for everyday domains (light/fan/switch/climate/...); security-
+  # sensitive domains get forced to level 3 regardless -- see
+  # smarthome_sensitive_domains below and policy.py's evaluate().
+  smarthome.call_service: 1
+
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive
 # executables/argument patterns as defense in depth.
@@ -120,3 +128,12 @@ restricted_paths:
     - "/boot"
     - "/sys"
     - "/proc"
+
+# Home Assistant domains that always require approval for smarthome.call_service,
+# regardless of the specific service -- matches the roadmap's own Level 3
+# examples ("unlock doors", "control security devices").
+smarthome_sensitive_domains:
+  - lock
+  - alarm_control_panel
+  - camera
+  - cover

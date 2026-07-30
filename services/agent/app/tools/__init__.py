@@ -11,6 +11,7 @@ from . import (  # noqa: F401  (imports register tools as a side effect)
     packages,
     process_tools,
     project_tools,
+    smarthome_tools,
     system,
     system_control,
     terminal,

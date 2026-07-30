@@ -7,6 +7,7 @@ POLICY_DATA = {
         "filesystem.read": 0,
         "application.open": 1,
         "terminal.run": 2,
+        "smarthome.call_service": 1,
     },
     "terminal_denylist": [
         {"pattern": "(?i)^shutdown$", "reason": "Blocked system power command."},
@@ -16,6 +17,7 @@ POLICY_DATA = {
         "windows": ["C:\\Windows"],
         "posix": ["/etc"],
     },
+    "smarthome_sensitive_domains": ["lock", "alarm_control_panel", "camera", "cover"],
 }
 
 
@@ -69,3 +71,32 @@ def test_restricted_path_is_blocked():
 def test_unrestricted_path_is_allowed(tmp_path):
     reason = make_engine().restricted_path_reason(str(tmp_path))
     assert reason is None
+
+
+def test_smarthome_everyday_domain_uses_static_risk():
+    decision = make_engine().evaluate(
+        "smarthome.call_service", {"domain": "light", "service": "turn_off", "entity_id": "light.kitchen"}
+    )
+    assert decision.risk == RiskLevel.REVERSIBLE
+    assert not decision.requires_approval
+    assert not decision.blocked
+
+
+def test_smarthome_sensitive_domain_is_forced_to_destructive():
+    decision = make_engine().evaluate(
+        "smarthome.call_service", {"domain": "lock", "service": "unlock", "entity_id": "lock.front_door"}
+    )
+    assert decision.risk == RiskLevel.DESTRUCTIVE
+    assert decision.requires_approval
+    assert not decision.blocked  # Level 3 means "always ask", not "never allowed"
+
+
+def test_smarthome_sensitive_domain_overrides_static_config():
+    # Even if someone (mis)configured a lower static risk for the tool, the
+    # sensitive-domain check still forces approval.
+    engine = PolicyEngine({**POLICY_DATA, "tool_risk": {**POLICY_DATA["tool_risk"], "smarthome.call_service": 0}})
+    decision = engine.evaluate(
+        "smarthome.call_service", {"domain": "camera", "service": "disable", "entity_id": "camera.front"}
+    )
+    assert decision.risk == RiskLevel.DESTRUCTIVE
+    assert decision.requires_approval
