@@ -165,3 +165,14 @@ def test_registry_has_all_phase_eight_tools():
         "smarthome.get_state",
         "smarthome.call_service",
     } <= names
+
+
+def test_registry_has_all_workspace_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "workspace.save",
+        "workspace.list",
+        "workspace.get",
+        "workspace.delete",
+        "workspace.start",
+    } <= names
