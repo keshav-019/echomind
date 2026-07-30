@@ -91,3 +91,27 @@ async def workflow_list_pending(args: EmptyArgs) -> ToolResult:
 
     summary = "\n".join(f"- {item['thread_id']}: {item['working_directory']}" for item in pending)
     return ToolResult(success=True, output=summary, data={"pending": pending})
+
+
+class ScheduleWorkflowRunArgs(BaseModel):
+    working_directory: str = Field(description="Project root for the scheduled project-start workflow")
+    seconds_from_now: int = Field(ge=1, le=86400, description="Delay before running, in seconds")
+
+
+@tool(
+    name="schedule.create_workflow_run",
+    description=(
+        "Schedule the project-start workflow to run after a delay. If it needs approval, "
+        "it pauses just like an interactive run and shows up in workflow.list_pending."
+    ),
+    args_model=ScheduleWorkflowRunArgs,
+)
+async def schedule_create_workflow_run(args: ScheduleWorkflowRunArgs) -> ToolResult:
+    from ..scheduler import schedule_workflow_run
+
+    thread_id = await schedule_workflow_run(args.working_directory, args.seconds_from_now)
+    return ToolResult(
+        success=True,
+        output=f"Scheduled to run in {args.seconds_from_now}s (thread {thread_id!r}).",
+        data={"thread_id": thread_id},
+    )

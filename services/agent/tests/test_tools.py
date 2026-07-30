@@ -139,4 +139,5 @@ def test_registry_has_all_phase_six_tools():
         "workflow.start_project",
         "workflow.cancel",
         "workflow.list_pending",
+        "schedule.create_workflow_run",
     } <= names
