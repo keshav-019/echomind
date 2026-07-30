@@ -131,3 +131,13 @@ def test_registry_has_all_phase_five_tools():
         "browser.click",
         "browser.fill",
     } <= names
+
+
+def test_registry_has_all_phase_six_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "workflow.start_project",
+        "workflow.cancel",
+        "workflow.list_pending",
+        "schedule.create_workflow_run",
+    } <= names

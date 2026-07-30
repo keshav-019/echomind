@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -211,9 +212,13 @@ async def project_start(args: ProjectCommandArgs) -> ToolResult:
             )
 
     executable, *arguments = command
+    # See _process.py's run_argv for why: on Windows, npm/etc. are .cmd
+    # shims that a shell-less CreateProcess can't resolve from the bare
+    # name alone, even though the executable is genuinely on PATH.
+    resolved_executable = shutil.which(executable) or executable
     try:
         process = await asyncio.create_subprocess_exec(
-            executable,
+            resolved_executable,
             *arguments,
             cwd=str(cwd),
             stdout=asyncio.subprocess.PIPE,

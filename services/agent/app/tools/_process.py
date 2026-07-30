@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 from pathlib import Path
 
 from ..policy import get_policy_engine
@@ -27,9 +28,18 @@ async def run_argv(
     """
     env = {**os.environ, **extra_env} if extra_env else None
 
+    # On Windows, tools like npm/pip are actually npm.cmd/pip.exe-adjacent
+    # .cmd shims; CreateProcess (what create_subprocess_exec uses without a
+    # shell) won't resolve the .cmd extension the way a shell would, so a
+    # bare "npm" raises FileNotFoundError even though npm is on PATH.
+    # shutil.which() does the same PATHEXT-aware resolution a shell would,
+    # without needing shell=True. Confirmed live: "npm" alone fails to spawn
+    # at all on this machine; shutil.which("npm") correctly finds npm.CMD.
+    resolved_executable = shutil.which(executable) or executable
+
     try:
         process = await asyncio.create_subprocess_exec(
-            executable,
+            resolved_executable,
             *arguments,
             cwd=str(cwd),
             env=env,
