@@ -7,6 +7,7 @@ from . import (  # noqa: F401  (imports register tools as a side effect)
     docker_tools,
     filesystem,
     git_tools,
+    memory_tools,
     packages,
     process_tools,
     project_tools,

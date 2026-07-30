@@ -141,3 +141,18 @@ def test_registry_has_all_phase_six_tools():
         "workflow.list_pending",
         "schedule.create_workflow_run",
     } <= names
+
+
+def test_registry_has_all_phase_seven_tools():
+    names = {spec.name for spec in default_registry.all()}
+    assert {
+        "memory.set_preference",
+        "memory.get_preferences",
+        "memory.remember",
+        "memory.recall",
+        "routine.save",
+        "routine.list",
+        "routine.delete",
+        "routine.run",
+        "routine.detect_candidates",
+    } <= names
