@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     piper_voice: str = "en_US-lessac-medium"
     voices_dir: Path = SERVICE_DIR / "data" / "voices"
     workflows_db_path: Path = SERVICE_DIR / "data" / "workflows.db"
+    preferences_path: Path = SERVICE_DIR / "data" / "preferences.json"
+    semantic_memory_db_path: Path = SERVICE_DIR / "data" / "memory.db"
+    routines_path: Path = SERVICE_DIR / "data" / "routines.json"
 
     @property
     def policy_data(self) -> dict[str, Any]:
