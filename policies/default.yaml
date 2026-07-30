@@ -99,6 +99,16 @@ tool_risk:
   # smarthome_sensitive_domains below and policy.py's evaluate().
   smarthome.call_service: 1
 
+  # Developer workspaces (post-roadmap)
+  # workspace.start's real per-step approval gating is dynamic, same
+  # principle as routine.run above -- each embedded step is gated by its
+  # own real risk level.
+  workspace.save: 1
+  workspace.list: 0
+  workspace.get: 0
+  workspace.delete: 1
+  workspace.start: 1
+
 # terminal.run is built from an executable + argument list (never a raw shell
 # string), but we still block a denylist of unmistakably destructive
 # executables/argument patterns as defense in depth.

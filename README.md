@@ -41,6 +41,10 @@ Electron desktop app  →  FastAPI agent service  →  Tool Registry  →  Polic
 
 This completes the original 8-phase roadmap.
 
+### Post-roadmap
+
+- ✅ **Developer workspaces**: named bundles (`workspace.save`/`list`/`get`/`delete`/`start`) that remember a project's start-up steps, description, and associated project paths, then launch everything in order with one command — "start my CareerOS workspace" runs the database, backend, and editor in sequence. Built entirely as composition: execution reuses the same per-step approval-gated replay as Phase 7's routines (`_execute_step_sequence`, shared by both), and "documentation"/"common failures" aren't new storage — `workspace.start` auto-recalls a couple of relevant semantic-memory notes (Phase 7) tagged to the workspace's project paths and surfaces them in its result.
+
 ### Running it locally
 
 ```bash

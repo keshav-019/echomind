@@ -29,6 +29,12 @@ WORKFLOW_TOOL_NAMES = {"workflow.start_project"}
 # saved doesn't get to skip approval just because it was pre-recorded.
 ROUTINE_TOOL_NAMES = {"routine.run"}
 
+# Same execution shape as ROUTINE_TOOL_NAMES (a saved ordered list of steps,
+# each individually gated), but a workspace also carries a description and
+# associated project paths, so starting one surfaces relevant semantic-memory
+# notes alongside the step results.
+WORKSPACE_TOOL_NAMES = {"workspace.start"}
+
 
 class AgentOrchestrator:
     """A plain tool-calling loop: ask the model, run any requested tools, repeat."""
@@ -132,6 +138,11 @@ class AgentOrchestrator:
                 yield event
             return
 
+        if call.name in WORKSPACE_TOOL_NAMES:
+            async for event in self._execute_workspace_tool_call(session, request_text, call, risk, started_at):
+                yield event
+            return
+
         approved: bool | None = None
         if decision.requires_approval:
             future = session.new_approval_future(call.id)
@@ -230,13 +241,10 @@ class AgentOrchestrator:
         risk: int,
         started_at: str,
     ) -> AsyncIterator[dict[str, Any]]:
-        """Replays a saved routine's steps by recursively calling
-        _execute_tool_call for each one -- a routine is just a flat list of
-        steps with no branching, so it doesn't need a second LangGraph
-        workflow, and each step gets its own real approval gate this way for
-        free. Each step shows up in the timeline as its own entry (its
-        call.id is call.id:index), plus one more entry for this routine.run
-        call itself summarizing the outcome."""
+        """Replays a saved routine's steps via _execute_step_sequence -- a
+        routine is just a flat list of steps with no branching, so it
+        doesn't need a second LangGraph workflow, and each step gets its own
+        real approval gate this way for free."""
         from .memory import get_routines_store
 
         spec = self._registry.get(call.name)
@@ -255,15 +263,82 @@ class AgentOrchestrator:
             yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
             return
 
+        async for event in self._execute_step_sequence(session, request_text, call, risk, started_at, steps):
+            yield event
+
+    async def _execute_workspace_tool_call(
+        self,
+        session: ChatSession,
+        request_text: str,
+        call: ToolCallRequest,
+        risk: int,
+        started_at: str,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Same step-sequence execution as a routine, plus: a workspace also
+        carries project paths, so starting one surfaces a couple of relevant
+        semantic-memory notes (common failures, environment requirements --
+        Phase 7) alongside the step results. Deliberately not folded into
+        every chat turn's system prompt (that's reserved for cheap,
+        structured preferences) -- this is a couple of embedding calls on a
+        deliberate, infrequent action, not the hot path."""
+        from .memory import get_semantic_memory, get_workspaces_store
+
+        spec = self._registry.get(call.name)
+        try:
+            args = spec.args_model.model_validate(call.arguments)
+        except Exception as exc:
+            result = ToolResult(success=False, output=f"Invalid arguments: {exc}")
+            self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
+            yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
+            return
+
+        workspace = get_workspaces_store().get(args.name)
+        if workspace is None:
+            result = ToolResult(success=False, output=f"No workspace named {args.name!r}.")
+            self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
+            yield {"type": "tool_call_result", "payload": {"call_id": call.id, "success": False, "output": result.output}}
+            return
+
+        notes: list[str] = []
+        semantic_memory = get_semantic_memory()
+        for project_path in workspace.get("project_paths") or []:
+            recalled = await semantic_memory.recall(
+                "common failures and environment requirements", project_path=project_path, limit=2
+            )
+            notes.extend(f"[{project_path}] {item['text']}" for item in recalled)
+
+        extra_output = ("Relevant notes:\n" + "\n".join(notes)) if notes else ""
+
+        async for event in self._execute_step_sequence(
+            session, request_text, call, risk, started_at, workspace["steps"], extra_output=extra_output
+        ):
+            yield event
+
+    async def _execute_step_sequence(
+        self,
+        session: ChatSession,
+        request_text: str,
+        call: ToolCallRequest,
+        risk: int,
+        started_at: str,
+        steps: list[dict[str, Any]],
+        extra_output: str = "",
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Shared by routine.run and workspace.start: replays an ordered
+        list of {tool, arguments} steps by recursively calling
+        _execute_tool_call for each one, so every step gets its own real
+        policy evaluation and approval gate. Each step shows up in the
+        timeline as its own entry (call.id is call.id:index), plus one more
+        entry for this outer call summarizing the outcome."""
         step_results: list[dict[str, Any]] = []
         for index, step in enumerate(steps):
             step_call = ToolCallRequest(id=f"{call.id}:{index}", name=step["tool"], arguments=step.get("arguments", {}))
             async for event in self._execute_tool_call(session, request_text, step_call):
                 yield event
                 # Match on call_id, not just event type: a step that's
-                # itself a workflow/routine tool emits its own nested
-                # tool_call_result events for its sub-steps along the way,
-                # which would otherwise misalign this step-by-step summary.
+                # itself a workflow/routine/workspace tool emits its own
+                # nested tool_call_result events for its sub-steps along the
+                # way, which would otherwise misalign this summary.
                 if event["type"] == "tool_call_result" and event["payload"]["call_id"] == step_call.id:
                     step_results.append(event["payload"])
 
@@ -272,11 +347,11 @@ class AgentOrchestrator:
             f"Step {index + 1} ({step['tool']}): {'ok' if item['success'] else 'failed'}"
             for index, (step, item) in enumerate(zip(steps, step_results))
         )
-        result = ToolResult(
-            success=overall_success,
-            output=summary or "Routine had no steps.",
-            data={"step_count": len(step_results)},
-        )
+        summary = summary or "No steps."
+        if extra_output:
+            summary = f"{summary}\n\n{extra_output}"
+
+        result = ToolResult(success=overall_success, output=summary, data={"step_count": len(step_results)})
         self._audit(request_text, call, risk, approved=None, started_at=started_at, result=result)
         yield {
             "type": "tool_call_result",
